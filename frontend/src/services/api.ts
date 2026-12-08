@@ -11,7 +11,9 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
-const api = axios.create({ baseURL: '/', withCredentials: true });
+// Use environment variable for production, fallback to '/' for local development with proxy
+const baseURL = import.meta.env.VITE_API_URL || '/';
+const api = axios.create({ baseURL, withCredentials: true });
 
 api.interceptors.request.use((config) => {
   if (accessToken && config.headers) {
@@ -22,7 +24,7 @@ api.interceptors.request.use((config) => {
 
 async function tryRefresh(): Promise<string | null> {
   try {
-    const res = await axios.post('/auth/refresh', {}, { withCredentials: true });
+    const res = await axios.post(`${baseURL}/auth/refresh`, {}, { withCredentials: true });
     return res.data?.data?.accessToken ?? null;
   } catch {
     return null;

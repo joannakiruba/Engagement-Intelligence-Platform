@@ -1,0 +1,101 @@
+# Render Blueprint for HOPE Platform
+# This file enables one-click deployment of all services
+# See: https://render.com/docs/blueprint-spec
+
+services:
+  # PostgreSQL Database
+  - type: pserv
+    name: hope-platform-db
+    plan: free
+    databaseName: hope_platform
+    databaseUser: hope_admin
+    region: oregon
+
+  # Backend API
+  - type: web
+    name: hope-backend-api
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: backend-api
+    buildCommand: npm install && npm run build && npm run migrate:deploy
+    startCommand: npm start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hope-platform-db
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: JWT_ACCESS_EXPIRY
+        value: 15m
+      - key: JWT_REFRESH_EXPIRY_DAYS
+        value: 7
+      - key: JWT_REFRESH_ABSOLUTE_CEILING_DAYS
+        value: 30
+      - key: JWT_REFRESH_GRACE_WINDOW_SECONDS
+        value: 10
+      # These need to be set manually in Render dashboard:
+      - key: JWT_SECRET
+        sync: false
+      - key: TOKEN_HASH_SECRET
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SECURE
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  # ML Service
+  - type: web
+    name: hope-ml-service
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: ml-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hope-platform-db
+          property: connectionString
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 8000
+      - key: MODEL_DIR
+        value: ./models
+      - key: NODE_API_URL
+        fromService:
+          type: web
+          name: hope-backend-api
+          property: host
+
+  # Frontend Static Site
+  - type: web
+    name: hope-platform-frontend
+    runtime: static
+    region: oregon
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: hope-backend-api
+          property: host
